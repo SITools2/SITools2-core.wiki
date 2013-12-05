@@ -16,3 +16,4 @@ TODO
 <br/>
 <br/>
 [Home](/SITools2/core-v2/wiki/Home) | [Tutorial Guide](/SITools2/core-v2/wiki/Tutorial guide) | [Technical documentation](/SITools2/core-v2/wiki/Technical documentation) | Copyright 2010-2013 CNES
+![CNES](http://sitools.akka.eu/img/logo_CNES.png)
