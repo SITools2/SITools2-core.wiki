@@ -10,7 +10,7 @@ TO DO image    | TO DO image    |  TO DO image
 Introducing SITools2 - why <br/>we built it and what it does | Step by step tutorial guide | Detailed technical documentation <br/> on SITools2
 
 ## Need help?
-You can use the developers mailing list (still on sourceforge, for 2013)
+You can use the [developers mailing list ](http://sourceforge.net/p/sitools2/bugs)(still on sourceforge, for 2013)
 <br/>
 <br/>
 <br/>
