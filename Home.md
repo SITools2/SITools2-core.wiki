@@ -9,6 +9,8 @@ TO DO image    | TO DO image    |  TO DO image
 [About SITools2](/SITools2/core-v2/wiki/About SITools2) | [Tutorial guide](/SITools2/core-v2/wiki/Tutorial guide)  | [Technical documentation](/SITools2/core-v2/wiki/Technical documentation)
 Introducing SITools2 - why <br/>we built it and what it does | Step by step tutorial guide | Detailed technical documentation <br/> on SITools2
 
+## Need help?
+TODO
 <br/>
 <br/>
 <br/>
