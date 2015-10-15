@@ -12,31 +12,31 @@ Ce « bug » sera corrigé dans la prochaine version de Mizar.
 
 Choisir la vue **SimpleGridView** comme vue du dataset.
 
-![](https://github.com/SITools2/SITools2.github.io/blob/master/images/wiki/mizar/dataset_simplegridview.png?raw=true)
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/mizar/dataset_simplegridview.png)
 
 #### Ajout du filtre Healpix
 
 Depuis l’interface **Request Filter** sélectionné le dataset voulu. Rajouter le filtre **HealpixFilter** et renseigner la colonne géométrie puis la projection utilisée pour ce dataset. Dans notre cas on utilise 40000 pour utiliser la projection ajoutée précédement.
 
-![](https://github.com/SITools2/SITools2.github.io/blob/master/images/wiki/mizar/filtre_healpix.png?raw=true)
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/mizar/filtre_healpix.png)
 
 #### Ajout des ressources serveur et ihm
 
 Depuis l’interface **Dataset services**, rajouter le service server **GeoJSONPostGisResourceModel** :
 
-![](https://github.com/SITools2/SITools2.github.io/blob/master/images/wiki/mizar/geoJsonPostgis_resource.png?raw=true)
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/mizar/geoJsonPostgis_resource.png)
 
 Saisir les colonnes contenant les informations de géométrie (obligatoire) et de quicklook, thumbnail et download (optionnel).
 
 Rajouter également le service **MocResourceModel** :
 
-![](https://github.com/SITools2/SITools2.github.io/blob/master/images/wiki/mizar/moc_resource.png?raw=true)
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/mizar/moc_resource.png)
 
 Saisir la colonne contenant l’information de géométrie ainsi que l’odre de génération du moc.
 
 Rajouter le service **Mizar Mapping Service** permettant de connecter un dataset au module Mizar :
 
-![](https://github.com/SITools2/SITools2.github.io/blob/master/images/wiki/mizar/mizar_mapping_service.png?raw=true)
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/mizar/mizar_mapping_service.png)
 
 Configurer les paramètres suivants ;
 
@@ -64,7 +64,7 @@ Il existe 2 modules de projet utilisant MIZAR
 Dans les 2 cas, il est possible de configurer quels composants graphiques seront affichés dans MIZAR, une position de départ et l’url du fichier de configuration de MIZAR. Par défaut ce fichier se trouve dans 
 **{SITOOLS\_ROOT\_DIRECTORY}/client-extension-3.0/resources/conf/mizarModule/sitools\_mizar.json**
 
-![](https://github.com/SITools2/SITools2.github.io/blob/master/images/wiki/mizar/mizar_module_config.png?raw=true)
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/mizar/mizar_module_config.png)
 
 #### Graphe de projet
 
@@ -120,11 +120,11 @@ Par exemple pour l’ajout d’une colonne permettant le mapping des données da
 
 Une fois la colonne définie, il est nécessaire de l’ajouter au graphe de projet. La configuration se fait au niveau des paramètres du module « projectGraph » lors de la configuration d’un projet.
 
-![](https://github.com/SITools2/SITools2.github.io/blob/master/images/wiki/mizar/project_graph_edit.png?raw=true)
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/mizar/project_graph_edit.png)
 
 L’ajout d’une colonne se fait dans la partie « Additional Columns » et l’on peut configurer le nom de la colonne, le nom de la classe ExtJS (xtype) et la visibilité de la colonne.
 
-![](https://github.com/SITools2/SITools2.github.io/blob/master/images/wiki/mizar/additionnal_column_graph.png?raw=true)
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/mizar/additionnal_column_graph.png)
 
 #### Remarques
 
@@ -137,8 +137,8 @@ Afin de lever cette limite, il faut modifier cette configuration avec une valeur
 
 #####Mapping entre une grille de jeu de données et Mizar
 
-![](https://github.com/SITools2/SITools2.github.io/blob/master/images/wiki/mizar/mapping_grid_mizar.png?raw=true)
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/mizar/mapping_grid_mizar.png)
 
 #### Mapping à partir du graphe de projet
 
-![](https://github.com/SITools2/SITools2.github.io/blob/master/images/wiki/mizar/mapping_graph_mizar.png?raw=true)
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/mizar/mapping_graph_mizar.png)
