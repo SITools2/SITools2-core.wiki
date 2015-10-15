@@ -6,7 +6,7 @@ Les configurations suivantes seront effectuées depuis l’interface d’adminis
 
 Dans la version actuelle de Mizar, il est nécessaire que la colonne de la clé primaire du dataset soit obligatoirement appelée **identifier**. Pour cela, rajouter simplement une colonne SQL dans le dataset qui référence la colonne de la vrai clé primaire.
 
-![](https://github.com/SITools2/SITools2.github.io/blob/master/images/wiki/mizar/virtual_dataset_column.png?raw=true)
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/mizar/virtual_dataset_column.png)
 
 Ce « bug » sera corrigé dans la prochaine version de Mizar.
 
