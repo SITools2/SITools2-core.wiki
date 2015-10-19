@@ -11,11 +11,12 @@ You will find here
  [_ 1.1 - Développement d'un filtre en entrée](#dev_filtre_entree)
 
  [_ 1.2 - Développement d’un convertisseur en sortie](#dev_convertisseur_sortie)
+
+ [_ 1.3 - Développement d’une application plugin](#dev_app_plugin)
   
 
 <a name="dev_serveur"/>
-Développement des extensions du serveur
-
+## Développement des extensions du serveur
 
 SITools2 possède un ensemble d’API permettant de construire différents plugins. Ces plugins permettent d’ajouter de nouvelles fonctionnalités ou bien de modifier certains comportements du serveur :
 
@@ -31,11 +32,12 @@ SITools2 possède un ensemble d’API permettant de construire différents plugi
 
 -   Le plugin « **Units** » permet d’ajouter ses propres mécanismes de **conversion d’unités**. Ces mécanismes de conversions d’unités peuvent être ensuite utilisés dans les formulaires de requête de SITools2.
 
-> ![](./media/image1.png)
+ ![](./media/image1.png)
+***
 
 <a name="dev_filtre_entree"/>
-###Développement d’un filtre de requête en entrée
------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+### Développement d’un filtre de requête en entrée
+
 
 Les filtres de requête permettent d’ajouter des contraintes lors d’une requête sur un jeu de données. Chaque filtre de requête peut ajouter des prédicats à la requête SQL qui va ensuite être exécuté par la base de données. Un filtre dispose d’un ensemble de paramètres en entrée, de paramètres internes (constantes) et de paramètres en sortie.
 
@@ -252,10 +254,10 @@ Ensuite pour utiliser le Logger :
 ```java
 logger.log(Level.INFO, "Message to log");
 
+***
 <a name="dev_convertisseur_sortie"/>
-Développement d’un convertisseur en sortie
+### Développement d’un convertisseur en sortie
 
---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 Les convertisseurs peuvent être utilisés pour effectuer une conversion après l’exécution de la requête par la base de données. Il dispose d’un ensemble de paramètres en entrée, de paramètres internes (constantes) et de paramètres en sortie. Les attributs du jeu de données qui possèdent des convertisseurs doivent être sélectionnés comme non filtrable et non ordonnable puisque le convertisseur ne propose pas la conversion inverse.
 
@@ -425,6 +427,185 @@ Logger logger = Logger.getLogger(« nom de la classe courante »);
 ```
 
 Via le Context :
+```java
+Logger logger = Context.getLogger();
+```
+
+Ensuite pour utiliser le Logger :
+```java
+logger.log(Level.INFO, "Message to log");
+```
+
+***
+<a name="dev_app_plugin"/>
+### Développement d’une application plugin
+
+
+Une application permet d’exposer des ressources relatives à une même entité métier (gestion des projets, datasets…). Chaque application à une définition de sécurité qui lui est propre.
+
+#### Introduction
+
+Le système permet l’ajout d’une application à la manière d’un plugin en utilisant le même mécanisme que les convertisseurs.
+
+Pour ajouter une application if suffit :
+
+-   D’écrire sa classe, elle doit hériter de « *AbstractApplicationPlugin* »
+
+-   De l’ajouter dans le projet « extensions »
+
+-   D’ajouter le nom complet de la classe dans le fichier « fr.cnes.sitools.application.ApplicationPluginHelper» dans le dossier META-INF
+
+-   De compiler le projet « extensions » et de redémarrer le Sitools2.
+
+Il y a deux étapes importantes dans le codage d’une application, le constructeur qui permet de définir les paramètres et la méthode *createInboundRoot* qui définit le comportement de l’application et attache les ressources. Le codage n’est pas différent de celui d’une application Restlet classique.
+
+#### Le constructeur
+
+-   Métadonnées de l’application
+
+Le Constructeur possède un ensemble de métadonnées relatif à l’application, à savoir :
+
+| **Métadonnées**                  | **Description**                                                                                                                                                                                                                              | **Méthodes à employer**    |
+|----------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------|
+| L’auteur de l’application        | L’auteur du convertisseur apparaît dans l’interface d’administration                                                                                                                                                                         | getModel().setClassAuthor  |
+| Le propriétaire de l’application | Le propriétaire du convertisseur apparaît dans l’interface d’administration                                                                                                                                                                  | getModel().setClassOwner   |
+| La version du filtre             | La version du convertisseur apparaît dans l’interface d’administration. Une vérification entre la version du filtre configuré et la version du filtre provenant du JAR est effectuée. Un **warning** est affichée si les versions diffèrent. | getModel().setClassVersion |
+| La catégorie                     | Catégorie dans laquelle l’application doit être classée (ADMIN, USER, ….)                                                                                                                                                                    | getModel().setCategory     |
+
+-   Paramétrage de configuration de l’application
+
+Lors du développement d’une application, le développeur peut créer des paramètres de configuration qui seront saisis par l’administrateur du système. Pour cela il suffit d’instancier des objets *ConverterParameter()*, d’utiliser ses setteurs et de les ajouter à l’application par la méthode *addParameter(final ApplicationPluginrParameter param)*.
+
+```java
+//création du paramètre
+ApplicationPluginParameter param1 = new ApplicationPluginParameter();
+param1.setName("param1");
+param1.setDescription("Description de param1");
+//ajout du paramètre
+this.addParameter(param1);
+```
+
+Lors de l’instanciation d’un objet ApplicationPlugin*Parameter*, les paramètres suivants doivent être spécifiés :
+
+| **Paramètre**   | **Description**                                                                                     |
+|-----------------|-----------------------------------------------------------------------------------------------------|
+| **name**        | Nom du paramètre qui sera affiché dans l’interface d’administration pour la configuration du filtre |
+| **description** | Description du paramètre qui sera affiché dans l’interface d’administration                         |
+
+***
+
+Une application peut avoir deux constructeurs :
+
+-   Un par défaut, sans paramètre et obligatoire
+
+-   Un autre avec un objet de type *Context* en paramètre ainsi que le modèle de l’application. Dans cet objet *Context*, on peut retrouver le jeu de données en utilisant l’attribut « **DATASET** » dans l’objet *Context*. Ce constructeur permet d’avoir une liste de paramètres qui dépend du jeu de données et rend le filtre encore plus souple.
+
+#### La méthode createInboundRoot
+
+Cette méthode définit le fonctionnement de l’application et permet d’attacher différentes ressources. C’est dans cette méthode que l’on peut utiliser les valeurs des paramètres définit dans le constructeur. On récupère un paramètre de la façon suivante :
+
+```java
+//récupération du paramètre, « param1 » est le nom du paramètre 
+ ApplicationPluginParameter param = this.getParameter("param1");
+```
+
+#### Validation de la configuration
+
+Les paramètres que l’administrateur a saisis peuvent être vérifiés par ce mécanisme de validation. Le squelette de la méthode est la suivante :
+
+```java
+/**
+ * Gets the validator for this Converter
+ *
+ * @return the validator for the converter
+ */
+ @ Override
+public Validator < AbstractApplicationPlugin > getValidator() {
+	return new Validator < AbstractApplicationPlugin > () {
+		 @ Override
+		public Set < ConstraintViolation > validate(AbstractApplicationPlugin item) {
+			// TODO Auto-generated method stub
+			return null;
+		}
+	};
+}
+```
+
+Deux états sont disponibles quand un problème de validation est détecté :
+
+-   **WARNING** : un warning apparaît lors de la configuration du filtre par l’administrateur,
+
+-   **CRITICAL** : un erreur critique apparaît lors de la configuration du filtre par l’administration. Dans ce cas, la configuration du filtre n’est pas sauvegardée
+
+####  Description de l’API 
+
+Il est important que l’API de l’application soit décrite pour permettre de la documenter. Voici un exemple montrant comme décrire une application.
+
+```java
+@ override
+Public void sitoolsDescribe() {
+	this.setName(“ProxyApp”);
+	this.setAuthor(“AKKA Technologies”);
+	this.setOwner(“CNES”);
+	this.setDescription(“Proxy Application Plugin”);
+}
+```
+
+### Attachement des ressources plugins
+
+Il est possible d’attacher des ressources plugin à une application plugin. Pour que cela soit possible il faut ajouter une ligne dans le constructeur de l’application
+
+```java
+attachParameterizedResources(router);
+```
+
+#### Ajout d’une application dans SITools2 
+
+-   Méthode avec Eclipse
+
+Si vous utilisez Eclipse, et que vous avez récupérer l’ensemble des sources, l’ajout d’une application est très simple.
+
+En effet, il suffit d’ajouter cette classe dans le projet extensions et d’ajouter le nom complet de la classe dans le fichier **fr.cnes.sitools.applications.ApplicationHelper**.
+
+Il faut ensuite exécuter la tache Ant présente dans le projet extensions afin d’inclure la nouvelle classe dans la liste des extensions. Il faut également redémarrer Sitools2 pour prendre en compte le nouveau Jar.
+
+-   Méthode sans Eclipse
+
+Dans le cas ou vous n’utilisez pas Eclipse, et que le projet extensions n’existe pas, il faut créer la bonne arborescence « à la main ».
+
+Cette arborescence est tout de même assez simple. Il suffit d’avoir à la racine les dossiers contenant les sources ainsi qu’un dossier META-INF/services qui contient un fichier nommé fr.cnes.sitools.applications.ApplicationHelper dans lequel on place le nom des classes.
+
+L’arborescence ressemble donc à ceci :
+
+![](./media/image1.png)
+
+Il faut ensuite
+
+-   Compiler les sources en ayant le jar de Sitools2 et de Restlet dans le classpath.
+
+-   Créer un jar en incluant les classes compilées et le dossier META-INF/services.
+
+-   Ajouter ce jar au classpath de Sitools2
+
+#### Gestion des logs
+
+Il existe plusieurs méthodes pour récupérer un Logger dans Sitools2.
+
+Via la classe Application :
+
+```java
+Application application = getApplication();                                             
+Logger logger = application.getLogger();
+```
+
+Directement via la classe Logger
+
+```java
+Logger logger = Logger.getLogger(« nom de la classe courante »);
+```
+
+Via le Context :
+
 ```java
 Logger logger = Context.getLogger();
 ```
