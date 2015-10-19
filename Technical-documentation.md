@@ -6,14 +6,19 @@ You will find here
 - how to customize UI for portal, projects and others visual components
  
 ##### Table des matières 
-[1 - Développement des extensions du serveur](#dev_serveur)
-
- [_ 1.1 - Développement d'un filtre en entrée](#dev_filtre_entree)
-
- [_ 1.2 - Développement d’un convertisseur en sortie](#dev_convertisseur_sortie)
-
- [_ 1.3 - Développement d’une application plugin](#dev_app_plugin)
-  
+[1 - Développement des extensions du serveur](#dev_serveur)    
+[_ 1.1 - Développement d'un filtre en entrée](#dev_filtre_entree)    
+[_ 1.2 - Développement d’un convertisseur en sortie](#dev_convertisseur_sortie)    
+[_ 1.3 - Développement d’une application plugin](#dev_app_plugin)    
+[_ 1.4 - Développement d’une ressource plugin](#dev_resource_plugin)    
+[____ 1.4.1 - Introduction](#dev_resource_plugin_intro)    
+[____ 1.4.2 - Création du modèle](#dev_resource_plugin_model)    
+[____ 1.4.3 - Notions communes aux « resource plugin »](#dev_resource_plugin_notion)    
+[____ 1.4.4 - L’implémentation d’une ressource synchrone](#dev_resource_plugin_impl_synchr)    
+[____ 1.4.5 - Implémentation d’une « ressource plugin » avec gestion des tâches](#dev_resource_plugin_gestion_tache)    
+[____ 1.4.6 - Création d’une ressource de commande](#dev_resource_plugin_res_command)    
+[____ 1.4.7 - Validation de la configuration](#dev_resource_plugin_config)    
+[____ 1.4.8 - Ajout des ressources dans SITools2](#dev_resource_plugin_add_res)   
 
 <a name="dev_serveur"/>
 ## Développement des extensions du serveur
@@ -32,7 +37,7 @@ SITools2 possède un ensemble d’API permettant de construire différents plugi
 
 -   Le plugin « **Units** » permet d’ajouter ses propres mécanismes de **conversion d’unités**. Ces mécanismes de conversions d’unités peuvent être ensuite utilisés dans les formulaires de requête de SITools2.
 
- ![](./media/image1.png)
+ ![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/technical_doc/schema_filter_converter.png)
 ***
 
 <a name="dev_filtre_entree"/>
@@ -235,7 +240,7 @@ Il existe plusieurs méthodes pour récupérer un Logger dans Sitools2.
 Via la classe Application :
 
 ```java
-Application application = getApplication()                                              
+Application application = getApplication();                                              
 Logger logger = application.getLogger();
 ```
 
@@ -399,7 +404,7 @@ Cette arborescence est tout de même assez simple. Il suffit d’avoir à la rac
 
 L’arborescence ressemble donc à ceci :
 
-![](./media/image1.png)
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/technical_doc/tree_converter.png)
 
 Il faut ensuite
 
@@ -416,7 +421,7 @@ Il existe plusieurs méthodes pour récupérer un Logger dans Sitools2.
 Via la classe Application :
 
 ```java
-Application application = getApplication()                                              
+Application application = getApplication();                                              
 Logger logger = application.getLogger();
 ```
 
@@ -577,7 +582,7 @@ Cette arborescence est tout de même assez simple. Il suffit d’avoir à la rac
 
 L’arborescence ressemble donc à ceci :
 
-![](./media/image1.png)
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/technical_doc/tree_app_resource.png)
 
 Il faut ensuite
 
@@ -614,3 +619,744 @@ Ensuite pour utiliser le Logger :
 ```java
 logger.log(Level.INFO, "Message to log");
 ```
+
+<a name="dev_resource_plugin"/>
+### Développement d’une ressource plugin
+
+Une ressource plugin est un service qui permet d’être attachée à une application. Dans la plupart des cas, cette ressource est attachée à un jeu de données et permet donc de le requêter afin de réaliser un traitement sur l’information contenue dans celui-ci.
+
+**NOTE** : à l’heure actuelle, les applications d’administration et d’exposition de projets et de jeux de données, les applications plugins et l’administratonApplication sont les seules à pouvoir accueillir de tels plugins. Le design du système autorise cependant l’extension de ce comportement aux autres applications de SITools2 si le besoin se présentait.
+
+<a name="dev_resource_plugin_intro"/>
+#### Introduction
+
+Il existe deux types de « resource plugin » :
+
+-   L’un est simple et s’exécute d’une façon synchrone, deux classes sont nécessaires : une classe représentant le modèle et une autre représentant la ressource (le service à affectuer)
+
+-   L’autre est plus complexe et peut s’exécuter d’une façon synchrone ou asynchrone. Une classe supplémentaire est nécessaire : la façade
+
+<a name="dev_resource_plugin_model"/>
+####  Création du modèle
+
+La classe modèle, interagissant avec l’IHM d’administration, doit hériter de la classe *ResourceModel*.Le squelette d’une telle classe est le suivant :
+
+```java
+public class BasicParametrizedResourceModel extends ResourceModel {
+	/**
+	 * Constructor
+	 */
+	public BasicParametrizedResourceModel() {
+		super();
+		setClassAuthor("AKKA");
+		setClassVersion("0.1");
+		setName("BasicParametrizedResourceModel");
+		setDescription("Resource model");
+		setClassOwner(“CNES”);
+		setResourceClassName(fr.cnes.sitools.resources.basic.BasicParametrizedResource.class.getName());
+		ResourceParameter textToSend = new ResourceParameter("text", "text to send", ResourcesParameterType.PARAMETER_INTERN);
+		textToSend.setValue("FooBar"); // default value
+		addParam(textToSend);
+		this.completeAttachUrlWith("basicresource/{yourtext}");
+	}
+}
+```
+
+**Métadonnées de la ressource**
+
+Le Constructeur possède un ensemble de métadonnées relatif à la ressource, à savoir :
+
+| **Métadonnées**                 | **Description**                                                                                                                                                                                                                             | **Méthodes à employer** |
+|---------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------|
+| L’auteur de la ressource        | L’auteur de la ressource apparaît dans l’interface d’administration                                                                                                                                                                         | setClassAuthor          |
+| Le propriétaire de la ressource | Le propriétaire de la ressource apparaît dans l’interface d’administration                                                                                                                                                                  | setClassOwner           |
+| Le nom de la ressource          | Le nom de la ressource apparaît dans l’interface d’administration                                                                                                                                                                           | setName                 |
+| La description de la ressource  | La description de la ressource apparaît dans l’interface d’administration                                                                                                                                                                   | setDescription          |
+| La version de la ressource      | La version de la ressource apparaît dans l’interface d’administration. Une vérification entre la version du filtre configuré et la version du filtre provenant du JAR est effectuée. Un **warning** est affichée si les versions diffèrent. | setClassVersion         |
+
+
+**Paramétrage de configuration de la ressource**
+
+Lors du développement d’une ressource, le développeur peut créer des paramètres de configuration qui seront saisis par l’administrateur du système. Pour cela il suffit d’instancier des objets *ResourceParameter(String name, String description, ResourceParameterType type)* et de les ajouter au convertisseur par l’utilisation de la méthode *addParam(final ResourceParameter param)*.
+
+Lors de l’instanciation d’un objet *ResourceParameter*, les paramètres suivants doivent être spécifiés :
+
+| **Paramètre**             | **Description**                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+|---------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **name**                  | Nom du paramètre qui sera affiché dans l’interface d’administration pour la configuration du filtre                                                                                                                                                                                                                                                                                                                                                                                       |
+| **description**           | Description du paramètre qui sera affiché dans l’interface d’administration                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **ResourceParameterType** | Type du paramètre entrainant un comportement spécifique dans l’IHM. Le type peut être soit **INTERN**, **USER\_INPUT** ou **USER\_GUI**. Un type INTERN est une constante que l’administrateur devra saisir dans l’IHM d’administration. Un type USER\_INPUT est un attribut qui apparait à l’utilisateur dans l’IHM cliente lorsque la ressource est appelée. Un type USER\_GUI est utilisé pour afficher une information à l’utilisateur (ex : souhaitez-vous continuer l’opération ?). |
+
+Une fois l’objet *ResourceParameter* créé, il est possible d’ajouter des comportements plus fins au niveau de l’IHM. Pour cela, il suffit d’utiliser la méthode *setValueType* de l’objet ResourceParameter. Le tableau ci-dessous définit les valeurs du setteur qui sont supportées.
+
+| **Valeur du setteur**                           | **Description**                                                                                                                                                                                                   |
+|-------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **xs:dataset.columnAlias**                      | Liste les colonnes visibles du jeu de données (uniquement compatible si la ressource est attachée à un jeu de données) dans l’IHM.                                                                                |
+| **xs:enum\[val1,val2,val3\]**                   | Liste dans l’IHM les choix parmi les valeurs val1, val2 et val3 (une seule valeur possible). La méthode setValue permet ensuite de positionner une valeur par défaut dans l’IHM.                                  |
+| **xs:enum-mulitple\[val1,val2,val3\]**          | Liste dans l’IHM les choix parmi les valeurs val1, val2 et val3 (plusieurs valeurs possibles). La méthode setValue permet ensuite de positionner une valeur par défaut dans l’IHM                                 |
+| **xs:enum-editable\[val1,val2,val3\]**          | Liste dans l’IHM les choix parmi les valeurs val1, val2 et val3 (éditable par l’administrateur). La méthode setValue permet ensuite de positionner une valeur par défaut dans l’IHM                               |
+| **xs:enum-editable-multiple\[val1,val2,val3\]** | Liste dans l’IHM les choix parmi les valeurs val1, val2 et val3 (éditable par l’administrateur, et plusieurs choix possibles). La méthode setValue permet ensuite de positionner une valeur par défaut dans l’IHM |
+| **xs:boolean**                                  | Liste dans l’IHM les choix parmi true ou false. La méthode setValue permet ensuite de positionner une valeur par défaut dans l’IHM                                                                                |
+| **xs:image**                                    | Liste dans l’IHM les choix parmi la liste des images uploadées sur le serveur, possibilité de choisir une image.                                                                                                  |
+| **xs :dictionary**                              | Liste dans l’IHM les choix parmi la liste des dictionnaires (l’attribut « name » du dictionnaire est utilisé lors de la sauvegarde du paramètre).                                                                 |
+
+    Note : Il est tout à fait possible d’ajouter d’autres « xs » (ex : « xs :interger ») qui ne sont pas définis dans le tableau ci-dessous. Cependant ces « xs » n’étant pas implémentés dans l’IHM, ces « xs » auront le même comportement que un paramètre INTERN.
+
+Une ressource peut avoir deux constructeurs :
+
+-   Un par défaut, sans paramètre et obligatoire
+
+-   Un autre avec un objet de type *Context* en paramètre. Dans cet objet *Context*, on peut retrouver le jeu de données en utilisant l’attribut « **DATASET** » dans l’objet *Context*. Ce constructeur permet d’avoir une liste de paramètres qui dépend du jeu de données et rend le filtre encore plus souple.
+
+**Spécification d’une partie de l’URI de la ressource**
+
+La ressource étant attachée à la DataSetApplication, l’URI de la ressource contient donc l’URI de la dataSetApplication. Pour configurer la partie de l’URI située après celle de la DataSetApplication, il suffit d’appeler la méthode completeAttachUrlWith.
+
+**L’implémentation du service**
+
+Le modèle fournit également la classe d’implémentation dans lequel est contenu le code métier : setResourceClassName(fr.cnes.sitools.resources.basic.BasicParametrizedResource.class.getName())
+
+Pour que le client Sitools2 sache quelles sont les méthodes qu’il peut invoquer, il faut renseigner la liste des méthodes autorisées. Il s’agit de la liste des méthodes en majuscule séparée par le caractère « | » :
+
+```java
+this.getParameterByName("methods").setValue("POST|GET");
+```
+
+**Spécifier le type de sélection dans l’interface utilisateur**
+
+Pour que le client Sitools2 sache le type de sélection qu’il peut appliquer, il convient de renseigner le paramètre « **dataSetSelection** » :
+
+```java
+this.setDataSetSelection(DataSetSelectionType.ALL);
+```
+
+
+L’énumération ***DataSetSelectionType*** contient les différentes possibilités :
+
+```java
+/** No selection authorized */                                                     
+ NONE,                                                                                  
+ /** Single selection */                                             
+ SINGLE,                                    
+ /** Muliple selection */                                            
+ MULTIPLE,                                                                     
+ /** All the dataset can be selected */                                   
+ ALL 
+ ```                                       
+
+
+**Ajouts de paramètres de façon dynamique**
+
+On peut ajouter dans un modèle de ressources des paramètres de façon dynamique en fonction du contexte de l’application. Cela permet par exemple d’avoir un paramètre par colonne de dataset ou de proposer la liste des dictionnaires en xs :enum à l’administrateur.
+
+Il s’agit uniquement de rajouter des paramètres qui seront ensuite rempli par l’administrateur. Une fois le modèle sauvegardé, il n’est plus possible d’en ajouter avec cette méthode.
+
+Il faut surcharger la méthode « initParametersForAdmin » dans l’implémentation du modèle. Cette méthode prend en paramètre un objet « Context » ce qui permet de récupérer certains paramètres :
+
+-   appClassName : le nom de la classe d’application parent
+
+-   parent : l’identifiant le la classe d’application parent
+
+
+**Compatibilité des ressources avec des applications**
+
+Il est également possible de spécifier le type d’application avec laquelle **cette ressource est compatible**. Par exemple, cela permet d’être sûr qu’une application qui gère des jeux de données ne sera pas attachée à une application de gestion des projets.
+
+Pour spécifier le type de l’application, il suffit d’appeler, dans le modèle de la ressource, la méthode *setApplicationClassName(className)* avec en paramètre le nom complet de la classe d’application :
+
+```java
+this.setApplicationClassName("fr.cnes.sitools.dataset.DataSetApplication");
+```
+
+On peut également saisir le nom d’une super classe, toutes les classes qui hérite de celle-ci seront donc compatibles. Dans le cas ou rien n’est spécifié, toutes les applications sont compatibles.
+
+Au niveau de l’interface d’administration, seules les ressources compatibles avec une application donnée sont affichées ce qui permet d’éviter les erreurs.
+
+Dans le cas ou une ressource serait attachée à une application non compatible, cette ressource est tout de même attachée mais un Warning est affiché dans le LOG. Lorsque l’on appelle cette ressource, elle retourne une erreur 503 pour spécifier que le service n’est pas disponible.
+
+Chaque ressource peut être rattachée à une application qui étend ParamterizedApplication. Aujourd’hui, seule les ¨ProjectAdministration, ProjectApplication, DatasetAdministration et DatasetApplication sont concernées.
+
+<a name="dev_resource_plugin_notion"/>
+#### Notions communes aux « resource plugin »
+
+Dans un Resource plugin, il est possible de faire quasiment n’importe quel traitement. Elle peut également répondre à l’API de consultation des données d’un jeu de données. On peut donc :
+
+**Accéder à la requête sur les données du jeu de données**
+
+```java
+// On récupère le context
+Context context = getContext();
+// On récupère la DataSetApplication
+DataSetApplication datasetApp = (DataSetApplication)getApplication();
+// On génère un nouveau DataSetExplorerUtil
+DataSetExplorerUtil dsExplorerUtil = new DataSetExplorerUtil(datasetApp, getRequest(), getContext());
+//On récupère les paramètres de connexion
+DatabaseRequestParameters params = dsExplorerUtil.getDatabaseParams();
+//On instancie une requête à l’aide d’une factory
+DatabaseRequest databaseRequest = DatabaseRequestFactory.getDatabaseRequest(params);
+//On crée une requête en fonction du type de la requête (distinct ou normale)
+if (params.getDistinct()) {
+	databaseRequest.createDistinctRequest();
+} else {
+	databaseRequest.createRequest();
+}
+```
+
+
+On peut ensuite boucler sur les enregistrements avec la méthode boolean :nextResult() et récupérer un enregistrement avec la méthode Record :getRecord().
+
+```java
+try {
+	while (databaseRequest.nextResult()) {
+		Record rec = databaseRequest.getRecord();
+		A la fin de l’exécution,
+		il faut fermer la connexion à la source de données :
+	}
+	finally {
+		if (databaseRequest != null) {
+			databaseRequest.close();
+		}
+	}
+```
+
+Attention à bien fermer la connexion à la base de données. De plus, dans le cas ou la connexion est utilisée dans le code d’une représentation, il faut créer la requête et la relâcher dans la méthode write (ne pas prendre la connexion dans le constructeur et la relâcher dans le write).
+
+**Appliquer les convertisseurs**
+
+On peut également appliquer les convertisseurs définis sur le jeu de données. Pour ce faire, on doit récupérer la DatasetApplication et appliquer les convertisseurs.
+
+```java
+//On récupère la DatasetApplication                                                                                                           
+DataSetApplication datasetApp = (DataSetApplication)getApplication();                                                                          
+//récupération des convertisseurs                                                                                                             
+ConverterChained converterChained = datasetApp.getConverterChained();
+```
+
+Pour appliquer un convertisseur, on appelle la méthode Record :getConversionOf(Record) de la classe ConverterChained sur chacun des enregistrements. Dans le cas ou le convertisseur utilise la requête HTTP, il convient de l’ajouter dans le contexte du convertisseur avant son exécution. Il s’agit d’un traitement assez simple :
+
+```java
+if (converterChained != null) {                                                                                                                 
+ converterChained.getContext().getAttributes().put("REQUEST", request);                                                                           
+ }
+```
+
+Ensuite on applique les convertisseurs sur chacun des enregistrements :
+
+```java
+if (Util.isSet(converterChained)) {                                                        
+ rec = converterChained.getConversionOf(rec);                                              
+}
+```
+
+On peut également accéder au jeu de données en le récupérant dans la DatasetApplication.
+
+**Obtenir une connexion directe à la source de données**
+
+```java
+// recuperation complete du dataset
+DataSet ds = datasetApp.getDataSet();
+// recuperation d’une connexion à la source de données
+Connection con = SitoolsDataSourceFactory.getInstance()
+	.getDataSource(ds.getDatasource().getName()).getConnection();
+```
+
+**Accès aux paramètres de la requête HTTP**
+
+Une resource plugin peut enrichir l’API de consultation des enregistrements d’un jeu de données en récupérant d’autres paramètres dans la requête HTTP. Il suffit de récupérer leur valeur dans l’objet Request.
+
+```java
+getRequest().getResourceRef().getQueryAsForm().getFirst("limit");
+```
+
+**Ajouter un prédicat**
+
+Il est possible d’ajouter un prédicat pour enrichir la requête à la base de données avant son exécution. Il suffit d’utiliser le code suivant :
+
+```java
+Predicat pred = new Predicat();
+pred.setLogicOperator("AND");
+pred.setLeftAttribute(primaryKey);
+//primaryKey est un objet de type Column
+pred.setCompareOperator("=");
+pred.setRightValue("?");
+// params est un Objet de type DatabaseRequest
+params.getPredicats().add(pred);
+```
+
+**Créer un fichier**
+
+Il est possible de créer des fichiers lors de l’exécution d’une ressource. Pour ce faire, il existe une méthode dans la classe OrderResourceUtils (disponible dans le projet des extensions):
+
+public static String addFile(Representation repr, String urlDest, ClientInfo clientInfo, Context context) throws SitoolsException
+
+Cette méthode prend une Representation en paramètre, ainsi qu’une Url où sera créé le fichier. Cette Url doit contenir le nom du fichier. Elle prend également un ClientInfo pour prendre en compte les droits sur le répertoire de destination ainsi que le Context pour récupérer certaines variables.
+
+Il faut spécifier le média type de la représentation en fonction du type de fichier. Il faut également que l’extension du fichier soit compatible avec ce média type. (Par exemple si on veut créer un fichier nommé « test.html », il faut que le media type de la représentation soit « MediaType.TEXT\_HTML »).
+
+Afin d’obtenir une Url de destination disponible, il existe une méthode :
+
+public static String getUserAvailableFolderPath(SvaTask svaTask, Context context)
+
+Cette Url de destination pointe dans l’espace utilisateur de l’utilisateur ayant demandé l’exécution de la ressource ou dans le dossier temporaire si la ressource est demandé sans utilisateur.
+
+**Copier un fichier existant**
+
+De la même manière que précédemment, il est possible de copier un fichier présent à une Url donnée dans une autre Url.
+
+public static String copyFile(String fileUrl, String destUrl, ClientInfo clientInfo, Context context) throws SitoolsException
+
+**Zipper un ensemble de fichier**
+
+Il est possible de faire un fichier zip contenant un ensemble de fichier. Il suffit de passer une liste de nom de fichier accessible et le chemin local d’un fichier zip sur le serveur.
+
+```java
+public final void zipFiles(ArrayList < String > listOfFiles, String destFilePath, ClientInfo clientInfo, Context context)throws SitoolsException
+```
+
+Le fichier zip ne peut être créé qu’en local sur le serveur. Il peut ensuite être copié dans un autre répertoire puis supprimé. Par exemple, dans le cas de la ressource de commande (OrderResource), le fichier zip est créé dans le dossier temporaire (SitoolsSettings.getInstance().getTmpFolderUrl()) puis recopié dans l’espace utilisateur.
+
+**Initialiser et utiliser un objet partagé par plusieurs ressources**
+
+Il peut être nécessaire dans certains cas d’initialiser un objet et de vouloir l’utiliser dans des ressources différentes.
+
+Pour ce faire, il faut stocker cet objet dans le « Context » du Composant (Component) Restlet. Sitools2 est construit autour d’un seul composant auquel on attache toutes les applications, il est donc connu de toutes les applications et ressources.
+
+Lors de l’exécution d’une ressource, dans la méthode doInit, on vérifie que l’objet existe dans le Context du composant. S’il existe on le récupère sinon on l’initialise et on le place dans le Context. On peut utiliser ce code comme exemple :
+
+```java
+//Récupération du SitoolsSettings, il contient un pointeur vers le composant
+SitoolsSettings settings = ((SitoolsSettings)getContext().getAttributes().get(ContextAttributes.SETTINGS));
+/Récupération du Context du composant
+Context contextComposant = settings.getComponent().getContext();
+Object object = contextComposant.getAttributes().get(<SOME KEY>);
+if (object == null) {
+    // Initialisation de l 'objet
+    object = new <SOME OBJECT>();
+    // Ajout de l'objet initialisé
+    contextComposant.getAttributes().put( < SOME KEY > , object);
+}
+```
+
+**Accès à des fichiers distants**
+
+Pour que les ressources puissent accéder à des fichiers ou des services distants, il peut être nécessaire de configurer un proxy. Cette configuration s’effectue dans le fichier « sitools.properties ». Il faut donc saisir les propriétés suivantes :
+
+• Starter.WITH\_PROXY=true ou false
+
+• Starter.PROXY\_HOST=Proxy host
+
+• Starter.PROXY\_PORT=Proxy port
+
+• Starter.PROXY\_USER=Proxy user
+
+• Starter.PROXY\_PASSWORD=Proxy Password
+
+• Starter.NONPROXY\_HOST=Liste des domaines (séparés par un |) qui ne seront pas envoyé via le proxy pour les appels de Sitools2 en tant que client.
+
+Pour accéder à un fichier, il suffit d’utiliser la méthode getFile défini précédemment. Pour accéder à un service distant en utilisant le proxy, il faut ajouter quelques instructions pour prendre en compte l’authentification du proxy :
+
+```java
+//création de la requête
+request = new Request(Method.GET, url);
+//application de l'authentification pour le proxy
+if ((ProxySettings.getProxyAuthentication() != null) && reqGET.getProxyChallengeResponse() == null) {
+	request.setProxyChallengeResponse(ProxySettings.getProxyAuthentication());
+}
+//execution de la requête
+org.restlet.Response r = context.getClientDispatcher().handle(request);
+On peut également utiliser une classe utilitaire ajouté récemment, l’authentification pour le proxy sera ajouté automatiquement. :
+ClientResourceProxy clientResourceProxy = new ClientResourceProxy(url, Method.GET);
+ClientResource clientResource = clientResourceProxy.getClientResource();
+Representation representation = clientResource.handle();
+```
+
+<a name="dev_resource_plugin_impl_synchr"/>
+#### L’implémentation d’une ressource synchrone
+
+Un plugin de ressource hérite obligatoirement de la classe abstraite SitoolsParametrizedResource.
+
+Elle peut implémenter l’ensemble des méthodes HTTP, par exemple pour GET :
+
+```java
+package fr.cnes.sitools.resources.basic;
+import org.restlet.representation.Representation;
+import org.restlet.representation.StringRepresentation;
+import fr.cnes.sitools.common.resource.SitoolsParametrizedResource;
+public class BasicParametrizedResource extends SitoolsParametrizedResource {
+	 @ Override
+	public void doInit() {
+		super.doInit();
+		this.textSent = (String)this.getRequestAttributes().get("yourtext");
+	}
+	 @ Override
+	public Representation get() {
+		return new StringRepresentation("This is a dynamic resource sending the text : "
+			 + getModel().getParametersMap().get("text").getValue());
+	}
+	 @ Override
+	public void sitoolsDescribe() {
+		setName(this.getClass().getName());
+		setDescription("Test class for dynamic resource");
+	}
+}
+```
+
+Dans cet exemple, il est possible de récupérer la valeur de « yourtext » à partir de l’url, via la méthode :
+
+```java
+String) this.getRequestAttributes().get("yourtext");
+```
+
+
+Pour récupérer la valeur des autres paramètres on utilise les méthodes classiques :
+
+```java
+getModel().getParametersMap().get("text").getValue();
+```
+
+**Gestion des logs**
+
+Il existe plusieurs méthodes pour récupérer un Logger dans Sitools2.
+
+Via la classe Application :
+
+```java
+Application application = getApplication();  
+Logger logger = application.getLogger();
+```
+
+Directement via la classe Logger
+
+```java
+Logger logger = Logger.getLogger(« nom de la classe courante »);
+```
+
+Via le Context :
+
+```java
+Logger logger = Context.getLogger();
+```
+
+Ensuite pour utiliser le Logger :
+
+```java
+logger.log(Level.INFO, "Message to log");
+```
+
+<a name="dev_resource_plugin_gestion_tache"/>
+####  Implémentation d’une « ressource plugin » avec gestion des tâches
+
+Il est désormais possible d’exécuter la ressource de manière synchrone ou asynchrone avec une gestion des tâches d’exécutions. Il est donc possible d’utiliser les ressources de la même manière que les ressources synchrones.
+
+Les filtres définis sur un jeu de données peuvent être appliqué à cette ressource ce qui permet d’exécuter une requête similaire à l’API records dans une ressource.
+
+#####  Introduction
+
+Il existe deux fonctionnements pour une ressource, le développeur devra choisir l’un ou l’autre en fonction de ses besoins :
+
+-   Le résultat est un objet « Representation » : dans ce fonctionnement, il faut retourner une représentation qui sera stockée sur le serveur. Elle pourra être consommée une fois l’exécution terminée mais ne pourra l’être qu’une seule fois.
+
+-   Le résultat est un fichier : dans ce fonctionnement, le résultat de l’exécution de la ressource doit être stocké dans un fichier et on doit retourner « null ». Il faut également renseigner l’url du fichier résultat dans la tâche courante pour pouvoir y accéder plusieurs fois à la fin de l’exécution.
+
+Il existe deux moyens de passer des paramètres à une ressource :
+
+-   En utilisant l’API de consultation des enregistrements d’un jeu de données
+
+-   En passant l’url d’un fichier dans le corps de la requête. Ce fichier doit contenir une liste d’enregistrements contenant au moins la clé de chaque enregistrement. Ce fichier doit être en format JSON et être de la forme : {"orderRecord":{"records":\[ liste des records \]}}. L’utilisation de ce dernier moyen demande de traiter le corps de la requête dans la « façade » dans le cas d’un appel POST, PUT ou DELETE
+
+Il faut implémenter 3 classes pour mettre en place une ressource plugin avec gestion des tâches. Comme pour une ressource plugin classique il faut un modèle et une ressource. Il faut également une ressource « façade » qui servira d’entrée dans la ressource et définira l’interface du service.
+
+#####  Création du modèle
+
+Le modèle s’implémente comme un modèle de ressource classique, cependant il faut que ce modèle hérite de la classe TaskResourceModel. Cette classe met en place 4 nouveaux paramètres : l’url d’une image (image), le nom de la classe d’implémentation de la ressource (resourceImplClassName) , le type d’exécution que pourra spécifier l’administrateur (runTypeAdministration), et le type d’exécution choisi par le client (runTypeClient). .
+
+On peut spécifier ces paramètres avec les méthodes setResourceImplClassName(), setRunTypeAdministration(), setRunTypeClient() et setImage().
+
+Exemple pour une ressource de commande de fichiers :
+
+```java
+public class OrderResourceModel extends TaskResourceModel {
+	/**
+	 * Constructor
+	 */
+	public OrderResourceModel() {
+		super();
+		setClassAuthor("AKKA");
+		setClassVersion("0.1");
+		setName("OrderResourceModel");
+		setDescription("Resource model for Order Resource");
+		/** Resource facade */
+		setResourceClassName("fr.cnes.sitools.resources.tasks.order.OrderResourceFacade");
+		/** Resource d'implémentation */
+		setResourceImplClassName("fr.cnes.sitools.resources.tasks.order.OrderResource");
+		setRunTypeAdministration(TaskRunType.TASK_DEFAULT_RUN_SYNC);
+		ResourceParameter paramColUrl = new ResourceParameter("colUrl", "Colum containing data url for order",
+				ResourceParameterType.PARAMETER_INTERN);
+		/** Type de paramètre pour lister les colonnes du dataset */
+		paramColUrl.setValueType("xs:dataset.columnAlias");
+		ResourceParameter param2 = new ResourceParameter("zip",
+				"(true or false) If the data needs to be zipped at the end", ResourceParameterType.PARAMETER_USER_INPUT);
+		param2.setValue("false");
+		/** Type de colonne booléen */
+		param2.setValueType("xs:boolean");
+		this.addParam(paramColUrl);
+		this.addParam(param2);
+		this.setApplicationClassName(DataSetApplication.class.getName());
+		this.getParameterByName("methods").setValue("POST");
+		this.setDataSetSelection(DataSetSelectionType.ALL);
+	}
+}
+```
+
+**L’implémentation du service**
+
+Le model fournit également :
+
+-   la classe d’implémentation dans lequel est contenu la façade : setResourceClassName(fr.cnes.sitools.resources.basic.BasicParametrizedResource.class.getName())
+
+-   la classe d’implémentation dans lequel est contenu le code métier: setResourceImplClassName("fr.cnes.sitools.resources.tasks.order.OrderResource")
+
+-   le mode par défaut de la classe d’implémentation : setRunTypeAdministration(TaskRunType.TASK\_DEFAULT\_RUN\_SYNC)
+
+    #####  La façade
+
+Il s’agit de la ressource qui sera attachée à l’application, c’est donc celle qui servira d’entrée. Elle doit donc définir les différentes méthodes autorisées. Elle doit ensuite faire appel à la classe TaskUtils qui gère les appels synchrones ou asynchrones et les tâches d’exécutions.
+
+Exemple pour une ressource de commande de fichiers :
+
+```java
+public class OrderResourceFacade extends SitoolsParameterizedResource {
+	/**
+	 * Description de la ressource
+	 */
+	 @ Override
+	public void sitoolsDescribe() {
+		setName("OrderResourceFacade");
+		setDescription("Resource to order data");
+	}
+	/**
+	 * Description WADL de la methode POST
+	 *
+	 * @param info
+	 *          The method description to update.
+	 */
+	 @ Override
+	public void describePost(MethodInfo info) {
+		info.setDocumentation("Method to order data from a dataset");
+		info.setIdentifier("order");
+		addStandardPostOrPutRequestInfo(info);
+		DataSetExplorerUtil.addDatasetExplorerGetRequestInfo(info);
+		DataSetApplication application = (DataSetApplication)getApplication();
+		DataSetExplorerUtil.addDatasetExplorerGetFilterInfo(info, application.getFilterChained());
+		addStandardResponseInfo(info);
+		addStandardInternalServerErrorInfo(info);
+	}
+	/**
+	 * Create the order
+	 *
+	 * @param represent
+	 *          the {@link Representation} entity
+	 * @param variant
+	 *          The {@link Variant} needed
+	 * @return a representation
+	 */
+	 @ Post
+	public Representation createOrder(Representation represent, Variant variant) {
+		processBody();
+		return TaskUtils.execute(this, variant);
+	}
+	/**
+	 * process the body and save the request entity {@link Representation}
+	 */
+	public void processBody() {
+		Representation body = this.getRequest().getEntity();
+		if (body != null && body.isAvailable() && body.getSize() > 0) {
+			Form bodyForm = new Form(body);
+			getContext().getAttributes().put(TaskUtils.BODY_CONTENT, bodyForm);
+		}
+	}
+}
+```
+
+Cette façade doit également traiter le corps de la requête dans le cas ou la ressource serait appelée de manière asynchrone. En effet lors d’un appel asynchrone, la réponse est retournée avant la fin de l’exécution effective de la requête (dans la classe OrderResource). Lorsque la réponse est retourné, le corps de la requête est supprimé par Restlet et ne peut plus être utilisé, il faut donc le traiter avant l’appel au TaskUtils, par exemple en utilisant la méthode processBody.
+
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/technical_doc/order_resource.png)
+
+Figure 26 : Diagramme de séquence très simplifié illustrant le déroulement d'un appel à OrderResource
+
+Attention : Dans le cas d’une ressource acceptant une sélection d’enregistrement de dataset, il est impératif de recopier et d’appeler la méthode processBody comme dans l’exemple ci-dessus sinon lors d’un appel POST ou PUT, les sélections ne seront pas appliquées.
+
+#####  La ressource implémentation
+
+**Liste des objets passés dans le contexte**
+
+Certains objets sont passés dans le contexte aux ressources, pour chacun d’entre eux il existe une constante définie dans la classe TaskUtils :
+
+-   PARENT\_APPLICATION : l’application parente de la ressource
+
+-   LOG\_FOLDER : le répertoire de log de la ressource
+
+-   BODY\_CONTENT : le contenu du corps de la requête (doit précédemment avoir été rempli au niveau de la façade et mis dans le contexte de la ressource avec la même clé)
+
+
+**Précaution d’usage**
+
+
+-   Il faut éviter de prendre les connexions à la base de données à la création du Resource (dans le code d’implémentation de la ressource, ou le doInit) et il faut les relâcher lors de la récupération du résultat (dans le code de la Representation associée).
+
+-   Il faut éviter les traitements trop longs ou bien prévenir l’administrateur de forcer le mode d’exécution à asynchrone.
+
+-   Dans une ressource, il est possible de faire quasiment n’importe quel traitement il convient donc de faire attention aux traitements effectués.
+
+
+**Gestion des logs**
+
+Chaque exécution de ressource (tâche) possède son propre fichier de log. Ce log est présent dans le dossier data/resources\_logs. (Configurable dans le fichier de properties avec la clé : Starter.APP\_RESOURCE\_LOGS\_DIR)
+
+Pour ajouter quelque chose au log, il faut récupérer le logger et utiliser la méthode log :
+
+```java
+// on récupère le logger de la tache                                                                      
+java.util.logging.Logger logger = task.getLogger();                                                     
+// on log                                                                                                  
+logger.log(Level.INFO, "log");
+```
+
+A noter que le système d’analyse de log (paragraphe 10.3) n’utilise pas ces fichiers pour l’analyse.
+
+<a name="dev_resource_plugin_res_command"/>
+####  Création d’une ressource de commande
+
+Une des ressources particulières offerte par Sitools2 est la ressource de commande. Elle permet d’effectuer une commande de fichiers, d’en garder une trace au niveau du serveur et de notifier l’administrateur à chaque commande utilisateur.
+
+**Architecture et modèle de classe**
+
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/technical_doc/archi_order_resource.png)
+
+Figure 27 : Modèle de classe général OrderResource
+
+Ce diagramme de classe très simplifié (pas d’affichage des méthodes ni des attributs) présente les différentes classes utilisées (hors classes utilitaires) pour la ressource de commande.
+
+**OrderResourceFacade** est la façade de cette ressource,
+
+**OrderResourceModel** est le modèle de cette ressource. On peut surcharger cette classe pour ajouter d’autres paramètres et effectuer des validations supplémentaires.
+
+**OrderResource** est l’implémentation de cette ressource, on peut, comme on peut le voir dans le schéma suivant, hériter de cette classe ou directement de AbstractOrderResource pour spécialiser le processus de commande.
+
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/technical_doc/archi_order_detailled.png)
+
+Figure 28 : Modèle de classe détaillé ResourceOrder
+
+Sitools2 fournit une classe abstraite qui réalise le processus de commande moins certaines actions à implémenter (AbstractOrderResource).
+
+Il fournit également une implémentation par défaut, qui réalise la commande de fichier disponible à une URL et les copie ou les Zip dans l’espace utilisateur de l’utilisateur qui a demandé la commande (OrderResource). L’URL de chaque fichier est récupérée dans une colonne du Dataset.
+
+Il est donc possible de réaliser sa propre implémentation de commande en implémentant la classe AbstractOrderResource ou en surchargeant OrderResource.
+
+**Processus de commande**
+
+Cette partie présente les différentes étapes du processus de commande avec le nom des méthodes réalisant chacune des étapes :
+
+-   Initialisation : initialiseOrder()
+
+    -   Vérification de l’utilisateur : checkUser()
+
+    -   Préparation de la requête à la base de données : prepareRequest()
+
+    -   Initialisation de la commande Sitools : doInitialiseOrder()
+
+-   Exécution de la commande : executeOrder()
+
+    -   Activation de la commande Sitools
+
+    -   Exécution de la requête à la base de données : executeRequest()
+
+    -   Création de la liste de fichier à commander : listFilesToOrder() (A surcharger)
+
+    -   Copie de la liste des fichiers à commander dans l’espace administrateur
+
+    -   Exécution de la commande : processOrder() (A surcharger)
+
+-   Finalisation de la commande : terminateOrder()
+
+    -   Finalisation de la commande Sitools : doTerminateOrder()
+
+    -   Notification de l’administrateur : notifyAdminEnd()
+
+Pour simplifier, les 2 méthodes principales à surcharger sont listFilesToOrder() et processOrder().
+
+**Les classes utilitaires disponibles**
+
+Sitools2 fournit un ensemble de classes utilitaires pour simplifier l’implémentation d’un processus de commande.
+
+Elles sont situées dans le package fr.cnes.sitools.resources.order.utils et sont au nombre de 3 :
+
+**ListReferencesAPI**
+
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/technical_doc/list_reference_api.png)
+
+Figure 29 : Classe ListReferenceAPI
+
+Cette classe permet de gérer des listes de fichier à commander et de générer des fichiers d’index avec des liens vers les fichiers commandés.
+
+Plus précisément elle permet de gérer 2 listes de Reference (Objet Restlet qui représente un lien vers une URI), une pour les fichiers sources (liste des fichiers à commander avec leurs URI sources) et une pour les fichiers destinations (liste des fichiers commandé avec leurs URI cibles).
+
+Elle permet également de générer et de copier des fichiers d’index à partir de chacune des listes de Reference.
+
+La méthode copyToAdminStorage génère la liste des fichiers sources et la copie dans l’espace administrateur des commandes (permet d’avoir une trace des fichiers commandés).
+
+La méthode copyToUserStorage génère la liste des fichiers cible et la copie à une Reference donnée, en principe dans l’espace utilisateur où la commande est copiée. L’appel à cette méthode est à la charge du développeur.
+
+**OrderAPI**
+
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/technical_doc/order_api.png)
+
+Figure 30 : Classe OrderAPI
+
+Cette classe permet de gérer un objet commande au sens de Sitools2 afin de garder une trace visible depuis l’interface administrateur et utilisateur de chacune des commandes. Les différentes méthodes de cette classe permettent de créer, de modifier et de modifier le statut d’une commande. Elles permettent également d’ajouter un événement à cette commande pour permettre à l’utilisateur de suivre l’avancement de sa commande.
+
+**OrderResourceUtils**
+
+![](https://raw.githubusercontent.com/SITools2/SITools2.github.io/master/images/wiki/technical_doc/order_resource_utils.png)
+
+Figure 31 : Classe OrderResourceUtils
+
+Cette classe offre un ensemble de méthodes utiles pour l’implémentation d’une ressource de commande. Elle permet de gérer des fichiers, d’en créer, d’en modifier, d’en copier ou d’en supprimer. Elle permet également de créer un ZIP à partir d’un ensemble de Reference.
+
+**Exemple d’implémentation**
+
+La classe OrderResource du projet fr.cnes.sitools.extension peut servir d’exemple pour une implémentation de ressource de commande.
+
+<a name="dev_resource_plugin_config"/>
+####  Validation de la configuration
+
+Les paramètres que l’administrateur a saisis peuvent être vérifiés par ce mécanisme de validation. Le squelette de la méthode est la suivante :
+
+```java
+/**
+ * Gets the validator for this Converter
+ *
+ * @return the validator for the converter
+ */
+@ Override
+public Validator < ReosurceModel > getValidator() {
+	return new Validator < ResourceModel > () {
+		 @ Override
+		public Set < ConstraintViolation > validate(ResourceModel item) {
+			// TODO Auto-generated method stub
+			return null;
+		}
+	};
+}
+```
+
+Deux états sont disponibles quand un problème de validation est détecté :
+
+-   **WARNING** : un warning apparaît lors de la configuration du filtre par l’administrateur,
+
+-   **CRITICAL** : une erreur critique apparaît lors de la configuration du filtre par l’administration. Dans ce cas, la configuration du filtre n’est pas sauvegardée
+
+<a name="dev_resource_plugin_add_res"/>
+####  Ajout des ressources dans SITools2
+
+Il faut enfin modifier le fichier fr.cnes.sitools.plugins.ResourceHelper en y ajoutant la classe Model précédemment créée.
