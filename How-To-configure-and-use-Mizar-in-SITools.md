@@ -1,3 +1,47 @@
+### Configurer MIZAR dans SITools2
+
+Cette partie décrit la procédure d’installation du module Mizar en tant qu’extension au sein d’une instance de SITools2 V3.
+
+#### Initialisation SITool2 / Mizar / Extension Astronomie
+
+##### Récupération SITools V3
+
+La première des choses à faire est de récupérer la dernière version (**&gt;=** **3.0 beta3)** de **SITools2-core** sur Github. Elle inclue notamment les scripts de build et de déploiement de Mizar :
+
+[*https://github.com/SITools2/SITools2-core/releases*](https://github.com/SITools2/SITools2-core/releases)
+
+Les scripts se situent dans le répertoire **{SITOOLS\_ROOT\_DIRECTORY}/workspace/client-extension-3.0/resources/scripts**.
+
+Le script **build\_mizar.sh** permet de copier les fichiers sources de Mizar dans le répertoire d’extension de SITools2. Il va soit récupérer la version de Mizar compatible avec SITools2 à partir du dépôt Github.
+
+Le script **deploy\_mizar.sh** permet de copier et de remplacer les fichiers nécessaires dans le répertoire data de SITools2.
+
+	export $SITOOLS\_ROOT={**SITOOLS\_ROOT\_DIRECTORY**}          
+ 	cd $SITOOLS\_ROOT/workspace/client-extension-3.0/resources/scripts  
+    ./build\_mizar.sh $SITOOLS\_ROOT                                    
+    ./deploy\_mizar.sh $SITOOLS\_ROOT                                   |
+
+
+##### Récupération de l’extension Astronomy
+
+Télécharger le dernier installer de l’extension **Astronomy** (&gt;=2.5) sur Github : [*https://github.com/SITools2/Astronomy-Extension-Server/releases*](https://github.com/SITools2/Astronomy-Extension-Server/releases)
+
+Lancer l’installeur **AstronomyPlugin-2.5-install.jar** et saisir le répertoire d’installation de SITools2 ({SITOOLS\_ROOT\_DIRECTORY}) au cours de l’installation.
+
+Redémarrer SITools2.
+
+##### Configuration de PostGis
+
+Afin que postgis puisse travailler sur une sphere, il est nécessaire d’ajouter une projection particulière dans Postgis.
+
+Exécuter la commande suivante :
+
+```sql
+insert into spatial_ref_sys values(40000, 'ME', 1,'GEOGCS["Normal Sphere (r=6370997)",DATUM["unknown",SPHEROID["sphere",6370997,0]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]','+proj=longlat +ellps=sphere +no_defs');
+````
+
+Configurer la colonne contenant la géométrie de votre table avec le srid à **40000**.
+
 ### Configuration Mizar
 
 Les configurations suivantes seront effectuées depuis l’interface d’administration de SITools2.
