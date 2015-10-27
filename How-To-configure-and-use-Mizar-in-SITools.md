@@ -5,6 +5,7 @@ Cette partie décrit la procédure d’installation du module Mizar en tant qu�
 #### Pre requis
 
 Installer nodeJs
+
 `sudo apt-get install nodejs npm`
 
 #### Initialisation SITool2 / Mizar / Extension Astronomie
