@@ -18,7 +18,8 @@ You will find here
 [____ 1.4.5 - Implémentation d’une « ressource plugin » avec gestion des tâches](#dev_resource_plugin_gestion_tache)    
 [____ 1.4.6 - Création d’une ressource de commande](#dev_resource_plugin_res_command)    
 [____ 1.4.7 - Validation de la configuration](#dev_resource_plugin_config)    
-[____ 1.4.8 - Ajout des ressources dans SITools2](#dev_resource_plugin_add_res)   
+[____ 1.4.8 - Ajout des ressources dans SITools2](#dev_resource_plugin_add_res)
+[_ 1.5 - Développement de filtres de sécurité](#dev_filtre_securite)  
 
 <a name="dev_serveur"/>
 ## Développement des extensions du serveur
@@ -1360,3 +1361,191 @@ Deux états sont disponibles quand un problème de validation est détecté :
 ####  Ajout des ressources dans SITools2
 
 Il faut enfin modifier le fichier fr.cnes.sitools.plugins.ResourceHelper en y ajoutant la classe Model précédemment créée.
+
+<a name="dev_filtre_securite"/>
+##Développement de filtres de sécurité
+
+Le système permet l’ajout de filtres de sécurité. La finalité de ces filtres est de personnaliser l’accès à certaines ressources de SITools2.
+
+###Introduction
+
+L’implémentation d’un filtre de sécurité se résume à l’implémentation :
+
+-   D’un modèle héritant de FilterModel
+
+-   D’une ressource héritant de org.restlet.routing.Filter
+
+#### Création du modèle
+
+Le squelette d’une telle classe est le suivant :
+
+```java
+public class DataStorageAuthorizerModel extends FilterModel {
+	public DataStorageAuthorizerModel() {
+		super();
+		setName("DataStorageAuthorizer");
+		setDescription("Customizable datastorage directory authorizer");
+		setClassAuthor("AKKA Technologies");
+		setClassOwner("CNES");
+		setClassVersion("0.1");
+		setClassName("fr.cnes.sitools.filter.authorizer.DataStorageAuthorizerModel");
+		setFilterClassName("fr.cnes.sitools.filter.authorizer.DataStorageAuthorizer");
+
+		/**                                                                                                                                                                                                                                                      
+		 * Parameter for the log directory                                                                                                                                                                                                                           
+		 */
+		FilterParameter logDir = new FilterParameter("logdir", "Storage logging directory", FilterParameterType.PARAMETER\_INTERN);
+		addParam(logDir);
+
+		/**                                                                                                                                                                                                                                                       
+		 * Parameter for authorize or block                                                                                                                                                                                                                       
+		 */
+		FilterParameter authorize = new FilterParameter("authorize", "Authorize true|false", FilterParameterType.PARAMETER\_INTERN);
+		authorize.setValue("true"); // default true                                                                                                                                                                                                                  authorize.setValueType("xs:boolean");                                                                                                                                                                                                                        addParam(authorize);                                                                                                                                                                                                                                         }                                                                                                                             
+		@Override
+		public Validator & lt;
+		FilterModel & gt;
+		getValidator() { // TODO validator for DataStorageAuthorizerModel                                                                                                                                                                                                           return null;                                                                                                                  
+		}
+	}
+}
+```
+
+
+-   Métadonnées du filtre de sécurité
+
+Le Constructeur possède un ensemble de métadonnées relatif au filtre de sécurité, à savoir :
+
+| **Métadonnées**                       | **Description**                                                                                                                                                                                                                             | **Méthodes à employer** |
+|---------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------|
+| L’auteur du filtre de sécurité        | L’auteur de la ressource apparaît dans l’interface d’administration                                                                                                                                                                         | setClassAuthor          |
+| Le propriétaire du filtre de sécurité | Le propriétaire de la ressource apparaît dans l’interface d’administration                                                                                                                                                                  | setClassOwner           |
+| Le nom du filtre de sécurité          | Le nom de la ressource apparaît dans l’interface d’administration                                                                                                                                                                           | setName                 |
+| La description du filtre de sécurité  | La description de la ressource apparaît dans l’interface d’administration                                                                                                                                                                   | setDescription          |
+| La version du filtre de sécurité      | La version de la ressource apparaît dans l’interface d’administration. Une vérification entre la version du filtre configuré et la version du filtre provenant du JAR est effectuée. Un **warning** est affichée si les versions diffèrent. | setClassVersion         |
+
+-   Paramétrage de configuration du filtre de sécurité
+
+Lors du développement d’une ressource, le développeur peut créer des paramètres de configuration qui seront saisis par l’administrateur du système. Pour cela il suffit d’instancier des objets *FilterParameter(String name, String description, FilterParameterType type)* et de les ajouter au convertisseur par l’utilisation de la méthode *addParam(final FilterParameter param)*.
+
+Lors de l’instanciation d’un objet Filter*Parameter*, les paramètres suivants doivent être spécifiés :
+
+| **Paramètre**           | **Description**                                                                                                                                                                                                                                                                                                                                  |
+|-------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **name**                | Nom du paramètre qui sera affiché dans l’interface d’administration pour la configuration du filtre                                                                                                                                                                                                                                              |
+| **description**         | Description du paramètre qui sera affiché dans l’interface d’administration                                                                                                                                                                                                                                                                      |
+| **filterParameterType** | Type du paramètre entrainant un comportement différent dans l’IHM. Le type peut être soit **INTERN** ou **IN**. Un type INTERN est une constante que l’administrateur devra saisir dans l’IHM d’administration. Un type IN est un attribut du jeu de données que l’utilisateur devra choisir parmi la liste exposée dans l’IHM d’administration. |
+
+Cette classe doit étendre de FilterModel.
+
+Dans le constructeur, on peut ajouter des paramètres, comme pour d’autres plugins, qui seront utilisés ultérieurement. Dans ce modèle on définit également le nom de la classe Modèle et le nom de la classe de filtre associée.
+
+```java
+setFilterClassName("fr.cnes.sitools.filter.authorizer.DataStorageAuthorizer");
+```
+
+####Création du filtre
+
+-   Filtres génériques
+
+    Il s’agit d’un filtre Restlet, cette classe doit donc étendre la classe org.restlet.routing.Filter.
+
+Elle doit définir son propre constructeur avec le contexte en paramètre :
+
+```java
+public DataStorageAuthorizer(Context context) {
+
+	this.context = context;
+
+	filterId = (String) this.context.getAttributes().get("FILTER\_ID");
+	filterModel = (FilterModel) this.context.getAttributes().get("FILTER\_MODEL");
+	FilterParameter authorizeParameter = filterModel.getParameterByName("authorize");
+	if (authorizeParameter != null) {
+
+		try {
+			bauthorize = Boolean.parseBoolean(authorizeParameter.getValue());
+		} catch (Exception e) {
+			// TODO Auto-generated catch block                                                                                                                                     
+			e.printStackTrace();
+		}
+	}
+}
+ ```
+
+-   Cas particulier : filtre sur les datastorages
+
+Le filtre DataStorageAuthorizer est une implémentation de filtre qui étend org.restlet.security.Authorizer . Il faut donc surcharger la méthode suivante :
+
+```java
+public boolean authorize(Request arg0, Response arg1) {}                                                        
+```
+
+####Validation de la configuration
+
+Les paramètres que l’administrateur a saisis peuvent être vérifiés par ce mécanisme de validation. Le squelette de la méthode est la suivante :
+
+```java
+/**                                                                                                                               
+ * Gets the validator for this Converter                                                                                                                                                                                                                                      
+ * @return the validator for the converter                                                                                            
+ */
+
+@Override
+
+public Validator & lt;
+FilterModel & gt;
+getValidator() {
+
+	return new Validator & lt;
+	FilterModel & gt;
+	() {
+		@Override
+		public Set & lt;
+		ConstraintViolation & gt;
+		validate(FilterModel item) {
+			// TODO Auto-generated method stub                                  
+			return null;
+		}
+	};
+}                                                                  
+ ```
+
+Deux états sont disponibles quand un problème de validation est détecté :
+
+-   **WARNING** : un warning apparaît lors de la configuration du filtre par l’administrateur,
+
+-   **CRITICAL** : une erreur critique apparaît lors de la configuration du filtre par l’administration. Dans ce cas, la configuration du filtre n’est pas sauvegardée
+
+####Ajout d’un filtre de sécurité dans SITools2
+
+Il faut enfin modifier le fichier fr.cnes.sitools.plugins.FilterPluginHelper en y ajoutant la classe Modèle précédemment créée.
+
+#### Gestion des logs 
+
+Il existe plusieurs méthodes pour récupérer un Logger dans Sitools2.
+
+Via la classe Application :
+
+```java
+Application application = getApplication();
+Logger logger = application.getLogger();
+```
+
+Directement via la classe Logger
+
+```java
+Logger logger = Logger.getLogger(« nom de la classe courante »)
+```
+
+Via le Context :
+
+```java
+Logger logger = Context.getLogger();
+```
+
+
+Ensuite pour utiliser le Logger :
+
+```java
+logger.log(Level.INFO, "Message to log");
+```
