@@ -18,7 +18,7 @@ You will find here
 [____ 1.4.5 - Implémentation d’une « ressource plugin » avec gestion des tâches](#dev_resource_plugin_gestion_tache)    
 [____ 1.4.6 - Création d’une ressource de commande](#dev_resource_plugin_res_command)    
 [____ 1.4.7 - Validation de la configuration](#dev_resource_plugin_config)    
-[____ 1.4.8 - Ajout des ressources dans SITools2](#dev_resource_plugin_add_res)
+[____ 1.4.8 - Ajout des ressources dans SITools2](#dev_resource_plugin_add_res)    
 [_ 1.5 - Développement de filtres de sécurité](#dev_filtre_securite)  
 
 <a name="dev_serveur"/>
@@ -1543,6 +1543,238 @@ Via le Context :
 Logger logger = Context.getLogger();
 ```
 
+
+Ensuite pour utiliser le Logger :
+
+```java
+logger.log(Level.INFO, "Message to log");
+```
+
+##Développement de convertisseurs d’unité
+
+
+Le système permet le développement de systèmes d’unité et de convertisseurs spécifiques entre unités n’ayant pas les mêmes dimensions physiques.
+
+###Création d’un nouveau système d’unités
+
+Le développement majeur consiste en la création d’un nouveau système d’unité par l’extension de la classe SystemOfUnits du framework javax.measure (intégré au jar fr.cnes.sitools.core.jar).
+
+Cette classe, qui doit suivre le design pattern d’un singleton, sera alors constituée de plusieurs attributs de classe (mot-clé « static » en Java) :
+
+-   un champ général UNITS (type Set&lt;Unit&lt; ?&gt;&gt;) qui contient l’ensemble des unités du système
+
+-   d’un champ pour chaque unité créée (cf. exemple ci-après).
+
+De plus, pour assigner un symbole à l’unité, chacune des unités instanciées doit s’enregistrer au près du singleton du framework javax.measure LocalFormat, qui gère le mapping entre symbole et unités. Cet enregistrement est possible via la méthode LocalFormat.getInstance().getSymbolMap().label(unit, symbol).
+
+Lors de l’instanciation de chaque unité, celle-ci doit également être ajouté à l’attribut statique UNITS décrit précédemment. Comme chaque unité est elle-même statique, cette instanciation doit donc s’effectuer via une méthode intermédiaire (méthode addUnit dans l’exemple donné ci-après).
+
+```java
+public final class AstronomicSystem extends SystemOfUnits {
+  /** Set of units in the system */
+  public static final Set<Unit<?>> UNITS = new HashSet<Unit<?>>();
+  /** Add Angstrom unit, equivalent to a tenth of a nanometer */
+  public static final Unit<Length> ANGSTROM = addUnit(new AstronomicUnit<Length>("" + (char) 143, METRE, new MultiplyConverter(1e-10)));
+… others units defined the same way …
+  /** Instance for singleton */
+  private static AstronomicSystem instance = null;
+  /** Singleton private constructor */
+  private AstronomicSystem() {}
+  /** Get singleton
+   * @return the instance
+   */
+  public static synchronized AstronomicSystem getInstance() {
+    if (instance == null) {
+      instance = new AstronomicSystem();
+    }
+    return instance;
+  }
+  @Override
+  public Set<Unit<?>> getUnits() {
+    return Collections.unmodifiableSet(UNITS);
+  }
+  /** Add a unit to the system and return it
+   * @param <U> the unit type to instantiate
+   * @param unit the unit to add
+   * @return the unit added
+   */
+  private static <U extends Unit<?>> U addUnit(U unit) {
+    UNITS.add(unit);
+    return unit;
+  }
+ ```
+  
+Voici également un exemple de spécialisation des unités :
+
+```java
+public class AstronomicUnit < Q extends Quantity < Q >> extends TransformedUnit < Q > {
+
+	/** Long for serialization */
+	private static final long serialVersionUID = 1L;
+
+	/** Holds the symbol. */
+	private final transient String symbol;
+
+/**
+* Constructor with symbol
+* @param symbol the symbol used for the unit
+* @param parent the base unit definition
+* @param converter the converter to the parent
+*/
+
+	public AstronomicUnit(String symbol, Unit < Q > parent, UnitConverter converter) {
+		super(parent, converter);
+		this.symbol = symbol;
+		LocalFormat.getInstance().getSymbolMap().label(this, symbol);
+	}
+}
+```
+
+### Création d’un convertisseur d’unité spécifique
+
+La conversion entre deux unités n’ayant pas la même dimension physique (d’une longueur vers une fréquence par exemple, en utilisant la constante universelle c), n’est pas automatique dans le framework javax.measure.
+
+Afin de rendre possible la conversion, SITools2 permet la création de convertisseurs spécialisés à partir de la classe mère SitoolsUnitConverter.
+
+Ce convertisseur spécialisé a deux attributs principaux : l’unité de départ et celle d’arrivée, initialisées dans le constructeur du convertisseur. Ces deux unités peuvent être simple, le framework étant par ailleurs capable de gérer la conversion entre les multiples de ces deux unités. Dans l’exemple donné ci après, on se contente donc de prendre comme unité de départ l’Hertz (fréquence) et comme unité d’arrivée le mètre (longueur). Il est à noter que ce convertisseur sera également capable d’effectuer automatiquement la conversion inverse (arrivée vers départ) sans développement supplémentaire.
+
+La suite du développement consiste à implémenter cinq méthodes :
+
+-   getBaseToTargetConverter : doit retourner un convertisseur de l’unité de base vers l’unité cible, en passant généralement vers le système métrique (les convertisseurs vers le système métrique sont automatiquement générés par le framework javax.measure)
+
+-   inverse : doit retourner le convertisseur inverse du précédent,
+
+-   convert(double x) : renvoie la valeur x convertie, de l’unité de base vers l’unité cible,
+
+-   convert(Number x, MathContext ctx) : renvoie la valeur convertie dans un certain contexte mathématique,
+
+-   isLinear() : renvoie true si la conversion est linéaire.
+
+L’héritage nécessite l’implémentation d’autres méthodes, mais qui n’ont aucun impact sur la conversion (equals et hashCode). Ci-après nous montrons l’exemple d’un convertisseur permettant la conversion entre le domaine des fréquences et celui des longueurs d’onde :
+
+```java
+public class FrequencyWavelengthConverter extends SitoolsUnitConverter {
+
+	/** Serial number */
+	private static final long serialVersionUID = 1L;
+
+	/** Speed of light */
+	private static final Velocity C = QuantityFactory.getInstance(Velocity.class).create(2.99792e8, MetricSystem.METRES_PER_SECOND);
+
+	/** Constructor */
+	public FrequencyWavelengthConverter() {
+		super();
+		this.setStartUnit(MetricSystem.HERTZ);
+		this.setTargetUnit(MetricSystem.METRE);
+	}
+
+	@Override
+	public UnitConverter getBaseToTargetConverter() {
+		UnitConverter startConverter = this.getStartUnit().getConverterToMetric();
+		UnitConverter targetConverter = this.getTargetUnit().getConverterToMetric().inverse();
+		return targetConverter.concatenate(this).concatenate(startConverter);
+	}
+
+	@Override
+	public UnitConverter inverse() {
+		UnitConverter startConverter = this.getStartUnit().getConverterToMetric().inverse();
+		UnitConverter targetConverter = this.getTargetUnit().getConverterToMetric();
+		return targetConverter.concatenate(this).concatenate(startConverter);
+	}
+
+	@Override
+	public double convert(double value) {
+		return C.doubleValue(MetricSystem.METRES_PER_SECOND) / value;
+	}
+
+	@Override
+	public Number convert(Number value, MathContext ctx) {
+		return convert(value.doubleValue());
+	}
+
+	@Override
+	public boolean equals(Object cvtr) {
+		return (cvtr instanceof FrequencyWavelengthConverter);
+	}
+
+	@Override
+	public int hashCode() {
+		return 0;
+	}
+
+	@Override
+	public boolean isLinear() {
+		return true;
+	}
+}
+```
+
+
+###Découverte des systèmes d’unité et des convertisseurs par SITOOLS2
+
+Afin que les systèmes d’unité et les convertisseurs spécifiques soient découverts par SITools2, une dernière classe doit être crée puis déclarée dans un fichier Helper correspondant. Cette classe a donc pour unique but d’initialiser les nouveaux systèmes d’unités et les convertisseurs afin de les rendre disponibles.
+
+Cette classe hérite de DimensionHelper, et consiste donc en l’enregistrement des convertisseurs d’unité (méthode registerUnitConverter(SitoolsUnitConverter)) et l’enregistrement des systèmes d’unité disponibles (méthode registerSystem(SystemOfUnit)).
+
+Nous montrons ci-après un exemple d’Helper associé :
+
+-   au convertisseur dont on a montré l’exemple précédemment,
+
+-   au système d’unité dont on a montré l’exemple précédemment,
+
+-   aux systèmes d’unité présents dans le framework.
+
+```java
+public class SitoolsUnitConverterHelper extends DimensionHelper {
+
+	/**                                                              
+	 * Constructor
+	 */
+	public SitoolsUnitConverterHelper() {
+		super();
+
+		/**                                                            
+		 * Registering all converters and all systems here
+		 */
+
+		this.registerUnitConverter(new FrequencyWavelengthConverter());
+		this.registerSystem(AstronomicSystem.getInstance());
+		this.registerSystem(MetricSystem.getInstance());
+		this.registerSystem(USCustomarySystem.getInstance());
+	}
+}    
+```
+                                                            
+
+Pour finir, cette classe doit être répertoriée – comme pour les autres plugins – dans un fichier nommé fr.cnes.sitools.units.UnitsHelper, présent dans le répertoire META-INF/services. Ce référencement consiste uniquement à la présente du nom de la classe dans le fichier :
+
+***Contenu de fr.cnes.sitools.units.UnitsHelper***
+                                                          
+ fr.cnes.sitools.units.helper.SitoolsUnitConverterHelper  |
+|---------------------------------------------------------|
+
+###  Gestion des logs
+
+Il existe plusieurs méthodes pour récupérer un Logger dans Sitools2.
+
+Via la classe Application :
+
+```java
+Application application = getApplication();
+Logger logger = application.getLogger();
+```
+
+Directement via la classe Logger
+
+```java
+Logger logger = Logger.getLogger(« nom de la classe courante »);
+```
+
+Via le Context :
+
+```java
+Logger logger = Context.getLogger();
+```
 
 Ensuite pour utiliser le Logger :
 
